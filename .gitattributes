@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.3mf binary
+*.epro2 binary
+*.stl binary
+*.step text eol=lf linguist-generated=true
+*.kicad_sch text eol=lf linguist-generated=true
+*.kicad_pcb text eol=lf linguist-generated=true
+hardware/data/** linguist-generated=true

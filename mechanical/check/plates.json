@@ -1,0 +1,53 @@
+{
+  "Desk_1_Frame": {
+    "items": 2,
+    "plate_bounds_mm": [
+      [
+        12.0,
+        14.0,
+        0.0
+      ],
+      [
+        208.0,
+        194.0,
+        10.6
+      ]
+    ],
+    "watertight": true,
+    "spacing_over_2_mm": true
+  },
+  "Desk_2_Pod_and_feet": {
+    "items": 7,
+    "plate_bounds_mm": [
+      [
+        11.0,
+        24.5,
+        0.0
+      ],
+      [
+        202.5,
+        178.542,
+        16.11
+      ]
+    ],
+    "watertight": true,
+    "spacing_over_2_mm": true
+  },
+  "Gauge": {
+    "items": 1,
+    "plate_bounds_mm": [
+      [
+        85.5,
+        99.0,
+        0.0
+      ],
+      [
+        134.5,
+        121.0,
+        4.0
+      ]
+    ],
+    "watertight": true,
+    "spacing_over_2_mm": true
+  }
+}

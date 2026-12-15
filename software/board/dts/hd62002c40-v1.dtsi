@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+#include <dt-bindings/display/drm_mipi_dsi.h>
+
+/ {
+    backlight: backlight {
+        compatible = "pwm-backlight";
+        // GPIO0_B4/RM_IO12 -> R821 -> TPS61165 CTRL; 20kHz, active high.
+        pwms = <&pwm0_4ch_0 0 50000 0>;
+        brightness-levels = <0 16 32 48 64 80 96 112 128 160 192 224 255>;
+        default-brightness-level = <8>;
+        power-supply = <&vcc5v>;
+        post-pwm-on-delay-ms = <10>;
+        pwm-off-delay-ms = <10>;
+    };
+
+    touch_i2c: i2c-touch {
+        compatible = "i2c-gpio";
+        #address-cells = <1>;
+        #size-cells = <0>;
+        sda-gpios = <&gpio0 RK_PC0 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+        scl-gpios = <&gpio0 RK_PC1 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+        i2c-gpio,delay-us = <5>;
+        pinctrl-names = "default";
+        pinctrl-0 = <&touch_gpio_pins>;
+        touchscreen@5d {
+            compatible = "goodix,gt911";
+            reg = <0x5d>;
+            interrupt-parent = <&gpio0>;
+            interrupts = <RK_PB7 IRQ_TYPE_EDGE_FALLING>;
+            irq-gpios = <&gpio0 RK_PB7 GPIO_ACTIVE_HIGH>;
+            // This SDK driver drives logical 0 to assert reset, then 1 to release.
+            reset-gpios = <&gpio0 RK_PB6 GPIO_ACTIVE_HIGH>;
+            AVDD28-supply = <&vcc3v3>;
+            VDDIO-supply = <&vcc3v3>;
+            goodix,config-name = "hd62002c40-v1.bin";
+            touchscreen-size-x = <360>;
+            touchscreen-size-y = <960>;
+        };
+    };
+};
+
+&pinctrl {
+    display-touch {
+        lcd_reset_pin: lcd-reset-pin {
+            rockchip,pins = <2 RK_PA0 RK_FUNC_GPIO &pcfg_pull_none>;
+        };
+        touch_gpio_pins: touch-gpio-pins {
+            rockchip,pins = <0 RK_PC0 RK_FUNC_GPIO &pcfg_pull_none>,
+                            <0 RK_PC1 RK_FUNC_GPIO &pcfg_pull_none>,
+                            <0 RK_PB7 RK_FUNC_GPIO &pcfg_pull_none>,
+                            <0 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
+        };
+    };
+};
+
+&pwm0_4ch_0 {
+    pinctrl-names = "active";
+    pinctrl-0 = <&rm_io12_pwm0_ch0>;
+    status = "okay";
+};
+&display_subsystem { status = "okay"; };
+&route_dsi { status = "okay"; };
+&vop { status = "okay"; };
+&dsi_in_vop { status = "okay"; };
+&dsi_dphy { status = "okay"; };
+&dsi {
+    status = "okay";
+    // Let the host compute sufficient lane bandwidth from mode and RGB888.
+    // Vendor header "200Mbps" is ambiguous; do not force an insufficient rate.
+    panel@0 {
+        compatible = "simple-panel-dsi";
+        reg = <0>;
+        backlight = <&backlight>;
+        power-supply = <&vcc3v3>;
+        reset-gpios = <&gpio2 RK_PA0 GPIO_ACTIVE_LOW>;
+        pinctrl-names = "default";
+        pinctrl-0 = <&lcd_reset_pin>;
+        prepare-delay-ms = <120>;
+        reset-delay-ms = <20>;
+        init-delay-ms = <120>;
+        enable-delay-ms = <150>;
+        disable-delay-ms = <20>;
+        unprepare-delay-ms = <120>;
+        width-mm = <55>;
+        height-mm = <147>;
+        bpc = <8>;
+        // Physical glass shows transport columns60..419 (verified coordinate grid).
+        hw-orb,visible-width = <360>;
+        hw-orb,visible-height = <960>;
+        hw-orb,visible-x-offset = <60>;
+        dsi,lanes = <2>;
+        dsi,format = <MIPI_DSI_FMT_RGB888>;
+        dsi,flags = <(MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
+                      MIPI_DSI_MODE_LPM)>;
+        // Obtain the panel-specific commands separately from the supplier.
+        #include <hd62002c40-v1-init-normal.dtsi>
+        // Standard MIPI DCS display-off and sleep commands.
+        panel-exit-sequence = [05 32 01 28 05 78 01 10];
+        display-timings {
+            native-mode = <&hd62002_timing>;
+            hd62002_timing: timing0 {
+                // The visible 360 columns start at x=60 on a 420-column link.
+                // Total timing is 468 columns by 1014 rows at 60 Hz.
+                clock-frequency = <28473120>;
+                hactive = <420>;
+                hfront-porch = <20>;
+                hsync-len = <8>;
+                hback-porch = <20>;
+                vactive = <960>;
+                vfront-porch = <32>;
+                vsync-len = <2>;
+                vback-porch = <20>;
+                hsync-active = <0>;
+                vsync-active = <0>;
+                de-active = <1>;
+                pixelclk-active = <0>;
+            };
+        };
+        port {
+            hd62002_panel_in: endpoint {
+                remote-endpoint = <&hd62002_dsi_out>;
+            };
+        };
+    };
+    ports {
+        port@1 {
+            reg = <1>;
+            hd62002_dsi_out: endpoint {
+                remote-endpoint = <&hd62002_panel_in>;
+            };
+        };
+    };
+};

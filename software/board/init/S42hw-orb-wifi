@@ -1,0 +1,54 @@
+#!/bin/sh
+# One persistent supplicant; the existing global dhcpcd manages IP and DNS.
+config=/etc/hw-orb-wifi/wpa_supplicant.conf
+runtime=/run/hw-orb-wifi
+# An occasional warm restart leaves the 8723DU interface present but unbound
+# after its first efuse-map probe returns -EINVAL. Retry only that failed probe;
+# never disconnect an existing radio or disturb the USB Bluetooth interfaces.
+retry_missing_radio() {
+    second=$1
+    device=/sys/bus/usb/devices/1-1
+    interface=/sys/bus/usb/devices/1-1:1.2
+    driver=/sys/bus/usb/drivers/rtw_8723du
+    [ ! -e /sys/class/net/wlan0 ] || return 0
+    [ -d "$interface" ] && [ ! -L "$interface/driver" ] || return 0
+    [ -w "$driver/bind" ] || return 0
+    [ "$(cat "$device/idVendor" 2>/dev/null)" = 0bda ] || return 0
+    [ "$(cat "$device/idProduct" 2>/dev/null)" = d723 ] || return 0
+    [ "$(cat "$interface/bInterfaceClass" 2>/dev/null)" = ff ] || return 0
+    [ "$(cat "$interface/bInterfaceSubClass" 2>/dev/null)" = ff ] || return 0
+    [ "$(cat "$interface/bInterfaceProtocol" 2>/dev/null)" = ff ] || return 0
+    printf 'rtl8723du probe retry at %ss\n' "$second" >> "$runtime/startup.log"
+    printf '%s' '1-1:1.2' > "$driver/bind" 2>/dev/null || true
+}
+case "${1:-start}" in
+start)
+    mkdir -p /etc/hw-orb-wifi "$runtime" /var/run/wpa_supplicant
+    chmod 0700 /etc/hw-orb-wifi "$runtime"
+    if [ ! -f "$config" ]; then
+        (umask 077; printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\nap_scan=1\n' > "$config")
+    fi
+    chmod 0600 "$config"
+    (
+        # The initial boot and any manual start calls share one bounded worker.
+        mkdir "$runtime/start.lock" 2>/dev/null || exit 0
+        trap 'rmdir "$runtime/start.lock" 2>/dev/null || true' EXIT
+        trap 'exit 0' HUP INT TERM
+        n=0
+        while [ ! -e /sys/class/net/wlan0 ] && [ "$n" -lt 15 ]; do
+            sleep 1
+            n=$((n+1))
+            case "$n" in 3|9|15) retry_missing_radio "$n" ;; esac
+        done
+        [ -e /sys/class/net/wlan0 ] || exit 0
+        /usr/sbin/wpa_cli -p /var/run/wpa_supplicant -i wlan0 ping 2>/dev/null | grep -q PONG && exit 0
+        umask 077
+        /usr/sbin/wpa_supplicant -B -P "$runtime/wpa.pid" -i wlan0 -D nl80211 -c "$config" >/dev/null 2>&1
+    ) &
+    ;;
+stop)
+    start-stop-daemon -K -p "$runtime/wpa.pid" -x /usr/sbin/wpa_supplicant 2>/dev/null || true
+    ;;
+restart) "$0" stop; sleep 1; "$0" start ;;
+*) exit 1 ;;
+esac

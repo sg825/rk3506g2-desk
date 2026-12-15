@@ -1,0 +1,23 @@
+#!/bin/sh
+case "${1:-start}" in
+    start|restart)
+        # The normal kernel has GT911/config built in; support module profiles too.
+        [ -d /sys/bus/i2c/drivers/Goodix-TS ] || modprobe goodix_ts || echo 'HW Orb: touchscreen driver failed to load'
+        # RevF has no LED chain. Load only for the matching optional device tree.
+        spi=/sys/firmware/devicetree/base/spi@ff130000
+        if [ -r "$spi/status" ] && [ -r "$spi/rgb@0/compatible" ] &&
+           [ "$(tr -d '\000' < "$spi/status")" = okay ] &&
+           [ "$(tr -d '\000' < "$spi/rgb@0/compatible")" = hw-orb,ws2812-spi ]; then
+            modprobe leds-hw-orb-ws2812 || echo "HW Orb: optional LED driver unavailable"
+        fi
+        modprobe rtw_8723du || echo 'HW Orb: Wi-Fi driver failed to load'
+        # RTL8723DU requires its USB-specific BT config; do not substitute a UART file.
+        if [ -f /lib/firmware/rtl_bt/rtl8723d_config.bin ]; then
+            modprobe btusb || echo 'HW Orb: Bluetooth driver failed to load'
+        else
+            echo 'HW Orb: Bluetooth config pending module-specific validation'
+        fi
+        ;;
+    stop) ;;
+esac
+exit 0

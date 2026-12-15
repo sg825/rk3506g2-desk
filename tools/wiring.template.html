@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>RK3506G2 · 单口主板接线索引</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:26px 3vw;max-width:1520px;background:#f4f3ee;color:#143335;font:15px/1.55 system-ui,sans-serif}
+header,.bar,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{border-bottom:2px solid;padding-bottom:11px}header small{margin-left:auto}
+h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:.02em}h2{font-size:18px}
+code,.mono,b{font:600 14px/1.6 Consolas,monospace}label,small,footer{font-size:13px;color:#566b6b}
+button,input,select{background:white;color:inherit;font:inherit;border:1px solid #c0cdca;border-radius:7px;padding:8px 12px;min-height:38px}
+button{cursor:pointer}button:hover,button.on{background:#154c4b;color:#fff}button:focus-visible{outline:3px solid #e89f50}
+.bar{margin:20px 0 10px}input{flex:1;min-width:230px}nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}
+nav button{font:600 13px/1.3 monospace;padding:5px 10px;min-height:32px}
+main{display:grid;grid-template-columns:minmax(330px,.87fr) minmax(490px,1.35fr);gap:18px}
+aside,section{background:#fff;border-radius:13px;border:1px solid #d2dcd7;overflow:hidden}
+aside{padding:16px;align-self:start}svg{display:block;width:100%;max-height:53vh;margin:15px auto}
+#name{color:#99401d;overflow-wrap:anywhere}#scroll{max-height:69vh;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:9px 11px;text-align:left;border-bottom:1px solid #e1e6e2;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:#e1ebe6;font-size:13px;z-index:1}
+tr:hover{background:#fff5e3}td button{border:none;background:transparent;text-align:left;min-height:28px;padding:2px 4px;font:600 14px Consolas,monospace;color:#0c6764;overflow-wrap:anywhere}
+td button:hover{background:#19615c}td:nth-child(1){white-space:nowrap}
+td:nth-child(2){max-width:225px}td:nth-child(3){max-width:178px}
+td small{display:block;line-height:1.4}footer{margin-top:15px}#summary{margin-left:auto}
+@media(max-width:930px){main{display:flex;flex-direction:column}svg{max-height:35vh}body{padding:14px}h1{font-size:20px}header small{margin:0}td,th{padding:7px}#scroll{max-height:65vh}}
+</style>
+<header><h1>RK3506G2　接线索引</h1><small>DESK　/　5 V USB-C　·　70 × 60 mm　·　4 层</small></header>
+<div class="bar"><input id="q" type="search" placeholder="输入位号、网络、引脚功能、型号或料号" aria-label="搜索">
+<select id="sheet" aria-label="电路分区"><option value="">全部分区</option></select><button id="reset">清空</button></div>
+<nav id="quick"></nav>
+<main><aside><h2 id="name"></h2><p id="caption"></p>
+<svg viewBox="-1 -1 72 62" role="img" aria-label="板顶透视，选中焊盘与线段用橙色标记">
+<rect width="70" height="60" rx="2" fill="#143e41"/><g id="paths"></g><g id="pads"></g></svg>
+<small>元件面俯视，USB-C 在下。两面焊盘用矩形近似，铜层叠加显示，省略铺铜和过孔。橙色标出选中对象，点击位号或网络可继续追踪。</small>
+</aside><section><div id="scroll"><table><thead><tr><th>位号 · 脚号</th><th>网络 / 功能</th><th>型号 / 料号</th></tr></thead><tbody id="pins"></tbody></table></div></section></main>
+<footer><span>eMMC 支持 256 MB～8 GB，使用 DAT0～DAT3。未分配网络用 — 表示。</span><b id="summary"></b></footer>
+<script>
+"use strict";
+const board=/*BOARD*/null;
+const $=id=>document.getElementById(id);
+const {parts,sheets,pins,pads,tracks}=board;
+let exact=null;
+function element(tag,text,parent){
+  const el=document.createElement(tag);
+  el.textContent=text;
+  parent.append(el);
+  return el;
+}
+function control(el,label,cb){
+  const b=element("button",label,el);
+  b.onclick=cb;
+  return b;
+}
+function choose(kind,value){
+  exact=kind;
+  $("q").value=value;
+  $("sheet").value="";
+  refresh();
+}
+sheets.forEach((s,i)=>element("option",String(i+1).padStart(2,"0")+"　"+s,$("sheet")).value=i+1);
+for(const value of ["USB6","U901","U902","EMMC_D0","J801","G2_TP_INT","U951","MIC1001","J1001","U1","SW401"]){
+  control($("quick"),value,()=>choose(value in parts?0:3,value));
+}
+const ns="http://www.w3.org/2000/svg";
+function svg(parent,type,attrs){
+  const el=document.createElementNS(ns,type);
+  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+  $(parent).append(el);
+  return el;
+}
+const lines=tracks.map(([net,x1,y1,x2,y2,w])=>svg("paths","line",{x1,y1,x2,y2,"stroke-width":w,"stroke-linecap":"round"}));
+const lands=pads.map(([i,x,y,w,h])=>{
+  const [ref,num,,net]=pins[i], [,,,,,cx,cy,layer,a]=parts[ref];
+  if(layer==="B.Cu")y=-y;
+  const el=svg("pads","rect",{x:x-w/2,y:y-h/2,width:w,height:h,rx:.035,transform:"translate("+cx+" "+cy+") rotate("+(-a)+")"});
+  const title=document.createElementNS(ns,"title");
+  title.textContent=ref+"."+num+"　"+net;
+  el.append(title);
+  el.onclick=()=>net?choose(3,net):choose(0,ref);
+  el.style.cursor="pointer";
+  return el;
+});
+function refresh(){
+  const term=$("q").value.trim(), q=term.toLowerCase(), sheet=$("sheet").value;
+  const ids=new Set(), activeNets=new Set(), refs=new Set();
+  $("pins").replaceChildren();
+  $("scroll").scrollTop=0;
+  for(const [i,row] of pins.entries()){
+    const [ref,num,fn,net]=row;
+    const [mpn,code,val,fit,page]=parts[ref];
+    if(sheet&&page!==sheet)continue;
+    const text=[ref+"."+num,fn,net,mpn,code,val,sheets[+page-1]].join(" ").toLowerCase();
+    if(exact!==null ? row[exact]!==term : !q.split(/\s+/).every(v=>text.includes(v)))continue;
+    ids.add(i);
+    if(net)activeNets.add(net);
+    refs.add(ref);
+    const tr=element("tr","",$("pins"));
+    const c1=element("td","",tr),c2=element("td","",tr),c3=element("td","",tr);
+    control(c1,ref,()=>choose(0,ref));
+    element("code","."+num,c1);
+    element("small","P"+page+(fit==="FIT"?"":" · "+fit),c1);
+    if(net)control(c2,net,()=>choose(3,net));else element("small","—",c2);
+    if(fn!==num)element("small",fn,c2);
+    element("span",mpn,c3);
+    element("small",[code,val].filter(Boolean).join("  ·  "),c3);
+  }
+  const all=ids.size===pins.length;
+  lands.forEach((el,j)=>el.setAttribute("fill",!all&&ids.has(pads[j][0])?"#ffb351":"#a9c3b6"));
+  lines.forEach((el,j)=>el.setAttribute("stroke",activeNets.size<=3&&activeNets.has(tracks[j][0])?"#ff8250":"#285559"));
+  $("name").textContent=exact===0?term+"　"+parts[term][0]:exact===3?term:sheet?sheets[+sheet-1]:"板上布局";
+  $("caption").textContent=refs.size+" 个器件　·　"+ids.size+" 个引脚　·　"+activeNets.size+" 条网络";
+  $("summary").textContent=ids.size+" / "+pins.length;
+  if(!ids.size){
+    const cell=element("td","没有匹配的引脚。请更换搜索词或清空筛选。",element("tr","",$("pins")));
+    cell.colSpan=3;
+  }
+  for(const b of $("quick").children)b.classList.toggle("on",exact!==null&&b.textContent===term);
+}
+$("q").oninput=()=>{exact=null;refresh()};
+$("sheet").onchange=()=>{exact=null;$("q").value="";refresh()};
+$("reset").onclick=()=>choose(null,"");
+choose(0,"J801");
+</script></html>

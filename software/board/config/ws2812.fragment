@@ -1,0 +1,7 @@
+# Optional SPI expansion variant only. Merge after linux.fragment.
+CONFIG_SPI=y
+CONFIG_SPI_ROCKCHIP=y
+CONFIG_NEW_LEDS=y
+CONFIG_LEDS_CLASS=y
+CONFIG_LEDS_CLASS_MULTICOLOR=y
+# Build the WS2812 driver separately as a module.

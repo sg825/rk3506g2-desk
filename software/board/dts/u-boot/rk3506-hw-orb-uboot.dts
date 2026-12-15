@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-2.0+
+// Board declarations for an external U-Boot tree, with eMMC limited to 25 MHz.
+/dts-v1/;
+#include "rk3506.dtsi"
+#include "rk3506-luckfox.dtsi"
+/ {
+    model = "HW Orb RK3506G2";
+    compatible = "hw-orb,rk3506g2-usb-display", "rockchip,rk3506";
+    chosen { u-boot,spl-boot-order = &mmc; };
+    vcc3v3: regulator-3v3 {
+        compatible = "regulator-fixed";
+        regulator-name = "IO_3V3";
+        regulator-min-microvolt = <3300000>;
+        regulator-max-microvolt = <3300000>;
+        regulator-always-on;
+        regulator-boot-on;
+        u-boot,dm-spl;
+    };
+};
+&mmc {
+    bus-width = <4>;
+    max-frequency = <25000000>;
+    non-removable;
+    disable-wp;
+    no-sd;
+    no-sdio;
+    no-1-8-v;
+    cap-mmc-highspeed;
+    pinctrl-names = "default";
+    pinctrl-0 = <&sdmmc_clk_pins &sdmmc_cmd_pins &sdmmc_bus4_pins>;
+    vmmc-supply = <&vcc3v3>;
+    vqmmc-supply = <&vcc3v3>;
+    status = "okay";
+};
+&fspi { status = "disabled"; };
+&spi1 { status = "disabled"; };
+&usb20_otg0 { dr_mode = "peripheral"; status = "okay"; };

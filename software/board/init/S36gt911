@@ -1,0 +1,17 @@
+#!/bin/sh
+# Load only after the root filesystem and panel-specific config are available.
+case "${1:-start}" in
+start|restart)
+    # The normal kernel has GT911 built in; retain fallback for older images.
+    if [ -d /sys/bus/i2c/drivers/Goodix-TS ]; then exit 0; fi
+    if grep -q '^goodix_ts ' /proc/modules; then exit 0; fi
+    module="/lib/modules/$(uname -r)/extra/goodix_ts.ko"
+    if [ ! -r "$module" ] || [ ! -r /lib/firmware/goodix/hd62002c40-v1.bin ]; then
+        echo 'GT911: matching module or panel config missing'
+        exit 1
+    fi
+    insmod "$module" || exit 1
+    ;;
+stop) : ;;
+esac
+exit 0

@@ -1,0 +1,106 @@
+{
+  "01_RearPod": {
+    "valid_brep": true,
+    "watertight": true,
+    "single_solid": true,
+    "consistent_normals": true,
+    "volume_mm3": 20485.23,
+    "size_mm": [
+      94.0,
+      69.0,
+      14.2
+    ],
+    "print_z_min": 0.0
+  },
+  "02_Key_x3": {
+    "valid_brep": true,
+    "watertight": true,
+    "single_solid": true,
+    "consistent_normals": true,
+    "volume_mm3": 143.15,
+    "size_mm": [
+      5.0187,
+      5.0193,
+      16.11
+    ],
+    "print_z_min": 0.0
+  },
+  "04_DisplayBezel": {
+    "valid_brep": true,
+    "watertight": true,
+    "single_solid": true,
+    "consistent_normals": true,
+    "volume_mm3": 26241.33,
+    "size_mm": [
+      196.0,
+      86.0,
+      10.6
+    ],
+    "print_z_min": 0.0
+  },
+  "05_DisplayBackplate": {
+    "valid_brep": true,
+    "watertight": true,
+    "single_solid": true,
+    "consistent_normals": true,
+    "volume_mm3": 32440.72,
+    "size_mm": [
+      196.0,
+      86.0,
+      7.7
+    ],
+    "print_z_min": 0.0
+  },
+  "06_Amber_Inlay": {
+    "valid_brep": true,
+    "watertight": true,
+    "single_solid": true,
+    "consistent_normals": true,
+    "volume_mm3": 25.43,
+    "size_mm": [
+      8.0,
+      3.0,
+      1.15
+    ],
+    "print_z_min": 0.0
+  },
+  "07_Stand_Deep": {
+    "valid_brep": true,
+    "watertight": true,
+    "single_solid": true,
+    "consistent_normals": true,
+    "volume_mm3": 22376.08,
+    "size_mm": [
+      87.0,
+      67.0842,
+      9.0
+    ],
+    "print_z_min": 0.0
+  },
+  "08_Stand_Shallow": {
+    "valid_brep": true,
+    "watertight": true,
+    "single_solid": true,
+    "consistent_normals": true,
+    "volume_mm3": 19638.69,
+    "size_mm": [
+      87.0,
+      67.0842,
+      9.0
+    ],
+    "print_z_min": 0.0
+  },
+  "09_FitGauge": {
+    "valid_brep": true,
+    "watertight": true,
+    "single_solid": true,
+    "consistent_normals": true,
+    "volume_mm3": 3608.65,
+    "size_mm": [
+      49.0,
+      22.0,
+      4.0
+    ],
+    "print_z_min": 0.0
+  }
+}

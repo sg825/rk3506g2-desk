@@ -1,0 +1,16 @@
+#!/bin/sh
+# Independent NTP client; no NTP server or replacement of the system BusyBox.
+tool=/bin/busybox
+runtime=/run/hw-orb-time
+case "${1:-start}" in
+start)
+    [ -x "$tool" ] && [ -n "$HWORB_NTP_SERVER" ] || exit 0
+    mkdir -p "$runtime"
+    chmod 0700 "$runtime"
+    start-stop-daemon -S -b -m -p "$runtime/ntp.pid" -x "$tool" -- ntpd -n \
+        -p "$HWORB_NTP_SERVER" -S /usr/local/libexec/hw-orb-time-status >/dev/null 2>&1
+    ;;
+stop) start-stop-daemon -K -p "$runtime/ntp.pid" -x "$tool" 2>/dev/null || true ;;
+restart) "$0" stop; sleep 1; "$0" start ;;
+*) exit 1 ;;
+esac

@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+// Board wiring for the 4-bit eMMC and 420-column display profile.
+/dts-v1/;
+#include "rk3506.dtsi"
+
+/ {
+#if defined(HW_ORB_WS2812) && HW_ORB_WS2812
+    model = "HW Orb RK3506G2 experimental SPI variant";
+#else
+    model = "HW Orb RK3506G2 single-port RevF";
+#endif
+    compatible = "hw-orb,rk3506g2-usb-display", "rockchip,rk3506";
+    chosen {
+        stdout-path = "serial0:115200n8";
+        bootargs = "earlycon=uart8250,mmio32,0xff0a0000 console=ttyS0,115200n8 rootwait";
+    };
+    aliases { mmc0 = &mmc; };
+    memory@0 { device_type = "memory"; reg = <0x0 0x08000000>; };
+
+    vcc5v: regulator-5v {
+        compatible = "regulator-fixed";
+        regulator-name = "SYS_5V";
+        regulator-min-microvolt = <5000000>;
+        regulator-max-microvolt = <5000000>;
+        regulator-boot-on;
+        regulator-always-on;
+    };
+    vcc3v3: regulator-3v3 {
+        compatible = "regulator-fixed";
+        regulator-name = "IO_3V3";
+        regulator-min-microvolt = <3300000>;
+        regulator-max-microvolt = <3300000>;
+        regulator-boot-on;
+        regulator-always-on;
+    };
+    vcc1v8: regulator-1v8 {
+        compatible = "regulator-fixed";
+        regulator-name = "SYS_1V8";
+        regulator-min-microvolt = <1800000>;
+        regulator-max-microvolt = <1800000>;
+        regulator-boot-on;
+        regulator-always-on;
+    };
+    vdd_cpu: regulator-cpu {
+        compatible = "regulator-fixed";
+        regulator-name = "CPU_1V1";
+        regulator-min-microvolt = <1100000>;
+        regulator-max-microvolt = <1100000>;
+        regulator-boot-on;
+        regulator-always-on;
+    };
+    cpu_bringup_opp: opp-table-bringup {
+        compatible = "operating-points-v2";
+        opp-shared;
+        opp-600000000 {
+            opp-hz = /bits/ 64 <600000000>;
+            opp-microvolt = <1100000>;
+            clock-latency-ns = <40000>;
+            opp-suspend;
+        };
+    };
+    extcon_usb: extcon-usb {
+        compatible = "linux,extcon-usb-gpio";
+        vbus-gpio = <&gpio1 RK_PA6 GPIO_ACTIVE_HIGH>;
+        pinctrl-names = "default";
+        pinctrl-0 = <&pc_vbus_sense>;
+    };
+};
+
+&cpu0 {
+    cpu-supply = <&vdd_cpu>;
+    operating-points-v2 = <&cpu_bringup_opp>;
+    #cooling-cells = <2>;
+};
+&cpu1 { operating-points-v2 = <&cpu_bringup_opp>; };
+&cpu2 { operating-points-v2 = <&cpu_bringup_opp>; };
+&cma { size = <0x01000000>; };
+&rockchip_suspend { status = "disabled"; };
+&tsadc { status = "okay"; };
+&saradc { vref-supply = <&vcc1v8>; status = "okay"; };
+&uart0 { status = "okay"; };
+
+// U902 VCC and VCCQ are both 3.3V; RST_n is shared with CPU NPOR.
+// Do not declare an independent MMC hardware reset GPIO or enable 1.8V modes.
+&mmc {
+    bus-width = <4>;
+    // Change via -DHW_ORB_MMC_HZ=25000000 for conservative bring-up.
+#ifndef HW_ORB_MMC_HZ
+#define HW_ORB_MMC_HZ 50000000
+#endif
+    max-frequency = <HW_ORB_MMC_HZ>;
+    non-removable;
+    disable-wp;
+    no-sd;
+    no-sdio;
+    no-1-8-v;
+    cap-mmc-highspeed;
+    vmmc-supply = <&vcc3v3>;
+    vqmmc-supply = <&vcc3v3>;
+    pinctrl-names = "default";
+    pinctrl-0 = <&sdmmc_clk_pins &sdmmc_cmd_pins &sdmmc_bus4_pins>;
+    status = "okay";
+};
+
+&usb2phy { extcon = <&extcon_usb>; status = "okay"; };
+&u2phy_otg0 { rockchip,gpio-vbus-det; status = "okay"; };
+&usb20_otg0 { dr_mode = "peripheral"; status = "okay"; };
+
+&pinctrl {
+    usb {
+        pc_vbus_sense: pc-vbus-sense {
+            rockchip,pins = <1 RK_PA6 RK_FUNC_GPIO &pcfg_pull_none>;
+        };
+    };
+};
+
+// USB1 is internal. U952 switches IO_3V3 to WLAN_3V3 via GPIO1_A5.
+&u2phy_otg1 { phy-supply = <&vcc3v3>; status = "okay"; };
+&usb20_otg1 { dr_mode = "host"; status = "okay"; };
+
+
+#include "hd62002c40-v1.dtsi"
+
+// Board-only additions. The validated DSI/GT911/USB0/eMMC wiring stays intact.
+/ {
+    wlan_3v3: regulator-wlan {
+        compatible = "regulator-fixed";
+        regulator-name = "WLAN_3V3";
+        regulator-min-microvolt = <3300000>;
+        regulator-max-microvolt = <3300000>;
+        vin-supply = <&vcc3v3>;
+        gpio = <&gpio1 RK_PA5 GPIO_ACTIVE_HIGH>;
+        enable-active-high;
+        startup-delay-us = <100000>;
+        regulator-boot-on;
+        regulator-always-on;
+    };
+    speaker_amp: speaker-amplifier {
+        compatible = "maxim,max98357a";
+        #sound-dai-cells = <0>;
+        sdmode-gpios = <&gpio1 RK_PA3 GPIO_ACTIVE_HIGH>;
+    };
+    digital_mic: digital-microphone {
+        compatible = "dmic-codec";
+        #sound-dai-cells = <0>;
+        num-channels = <2>;
+    };
+    board_audio: sound {
+        compatible = "simple-audio-card";
+        simple-audio-card,name = "HWOrb-Voice";
+        #address-cells = <1>;
+        #size-cells = <0>;
+        simple-audio-card,dai-link@0 {
+            reg = <0>;
+            format = "i2s";
+            bitclock-master = <&speaker_cpu>;
+            frame-master = <&speaker_cpu>;
+            mclk-fs = <256>;
+            speaker_cpu: cpu {
+                sound-dai = <&sai3>;
+                dai-tdm-slot-num = <2>;
+                dai-tdm-slot-width = <32>;
+            };
+            codec { sound-dai = <&speaker_amp>; };
+        };
+        simple-audio-card,dai-link@1 {
+            reg = <1>;
+            format = "i2s";
+            bitclock-master = <&microphone_cpu>;
+            frame-master = <&microphone_cpu>;
+            mclk-fs = <256>;
+            microphone_cpu: cpu {
+                sound-dai = <&sai3>;
+                dai-tdm-slot-num = <2>;
+                dai-tdm-slot-width = <32>;
+            };
+            codec { sound-dai = <&digital_mic>; };
+        };
+    };
+};
+&sai3 { status = "okay"; };
+// RevF leaves U901 pin 12 (RM_IO9) unrouted. LED1 is powered through R2.
+#if defined(HW_ORB_WS2812) && HW_ORB_WS2812
+&spi1 {
+    status = "okay";
+    pinctrl-names = "default";
+    // Optional hardware variant routes only MOSI to the LED chain.
+    pinctrl-0 = <&rm_io9_spi1_mosi>;
+    num-cs = <1>;
+    rgb@0 {
+        compatible = "hw-orb,ws2812-spi";
+        reg = <0>;
+        spi-max-frequency = <2400000>;
+    };
+};
+#else
+&spi1 { status = "disabled"; };
+#endif
+// The desktop requests GPIO1_A0/A1/A2 directly. Leave the three pins free.
+
+// Optional RGA2-Lite2 display acceleration.
+&rga2 { status = "okay"; };
+
+#ifdef HW_ORB_EXPERIMENTAL_M0
+// Alternative input driver. Never load it while the desktop owns these pins.
+&{/reserved-memory} {
+    m0_keys_reserved: m0-keys@3e00000 {
+        reg = <0x03e00000 0x00010000>;
+        no-map;
+    };
+};
+#endif

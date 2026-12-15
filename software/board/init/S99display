@@ -1,0 +1,64 @@
+#!/bin/sh
+# Install on a target running BusyBox init.
+[ -x /usr/local/bin/hw-orb-desktop ] || exit 0
+app=$(readlink -f /usr/local/bin/hw-orb-desktop)
+runtime=/run/hw-orb-desktop
+pid=$runtime/desktop.pid
+log=/var/log/hw-orb-desktop.log
+export GLIBC_TUNABLES=glibc.malloc.tcache_count=0
+export MALLOC_ARENA_MAX=1
+case "$1" in
+start)
+    n=0
+    while [ ! -e /dev/fb0 ] && [ "$n" -lt 15 ]; do sleep 1; n=$((n+1)); done
+    [ -e /dev/fb0 ] || exit 0
+    for vc in /sys/class/vtconsole/vtcon*; do
+        case "$(cat "$vc/name" 2>/dev/null)" in
+            *frame\ buffer*) echo 0 > "$vc/bind" ;;
+        esac
+    done
+    mkdir -p "$runtime"
+    chmod 0700 "$runtime"
+    start-stop-daemon -S -b -m -p "$pid" -x "$app" >>"$log" 2>&1
+    ;;
+stop)
+    # Also release audio/network resources if a UI process was killed abruptly.
+    if [ -x /usr/local/libexec/hw-orb-voice ]; then
+        /usr/local/libexec/hw-orb-voice close >/dev/null 2>&1 || true
+    fi
+    # Match the actual running release; current may have changed during recovery.
+    if [ -r "$pid" ]; then
+        running_pid=$(cat "$pid")
+        case "$running_pid" in ''|*[!0-9]*) running_pid=0 ;; esac
+        running_exe=$(readlink "/proc/$running_pid/exe" 2>/dev/null || true)
+        case "$running_exe" in
+            /var/lib/hw-orb-ota/releases/*/bin/hw-orb-desktop|/usr/local/bin/hw-orb-desktop) app=$running_exe ;;
+        esac
+    fi
+    # A manually restarted desktop may leave a dead service PID. The heartbeat
+    # identifies its actual process; accept it only after checking its executable.
+    if [ -z "${running_exe:-}" ] && [ -r "$runtime/state.json" ]; then
+        state_pid=$(sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p' "$runtime/state.json")
+        case "$state_pid" in ''|*[!0-9]*) state_pid=0 ;; esac
+        state_exe=$(readlink "/proc/$state_pid/exe" 2>/dev/null || true)
+        case "$state_exe" in
+            /var/lib/hw-orb-ota/releases/*/bin/hw-orb-desktop|/usr/local/bin/hw-orb-desktop)
+                app=$state_exe
+                printf '%s\n' "$state_pid" > "$pid"
+                ;;
+        esac
+    fi
+    start-stop-daemon -K -p "$pid" -x "$app" 2>/dev/null || true
+    n=0
+    while start-stop-daemon -K -t -p "$pid" -x "$app" 2>/dev/null && [ "$n" -lt 4 ]; do
+        sleep 1; n=$((n+1))
+    done
+    if start-stop-daemon -K -t -p "$pid" -x "$app" 2>/dev/null; then
+        start-stop-daemon -K -s KILL -p "$pid" -x "$app" 2>/dev/null || true
+        sleep 1
+    fi
+    if start-stop-daemon -K -t -p "$pid" -x "$app" 2>/dev/null; then exit 1; fi
+    ;;
+restart) "$0" stop && "$0" start ;;
+*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
